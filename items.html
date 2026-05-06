@@ -107,7 +107,8 @@
       const container = document.getElementById('items-container');
 
       try {
-        const res = await fetch('http://localhost:3000/api/items');
+        const apiUrl = '/api/items';
+        const res = await fetch(apiUrl);
 
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -170,9 +171,10 @@ groupNames.forEach((groupName) => {
   section.appendChild(cards);
   container.appendChild(section);
 });
-      } catch (err) {
-        status.textContent = `Failed to load items ${err.message}`;
-      }
+    } catch (err) {
+  console.error('loadItems failed:', err);
+  status.textContent = `Failed to load items: ${err.message}`;
+    }
     }
 
     loadItems();

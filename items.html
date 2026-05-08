@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Items</title>
-
+  <title>Items – Rio Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,72 +13,56 @@
       color: #1f2937;
       font-size: 14px;
     }
-
     .page {
       max-width: 1100px;
       margin: 0 auto;
       padding: 32px 20px 60px;
     }
-
-    h1 {
-      margin-bottom: 8px;
-      font-size: 28px;
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #dbe3f0;
     }
-
-    .subtitle {
-      color: #6b7280;
-      margin-bottom: 0px;
-      font-size: 14px;
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .user-info { font-size: 13px; color: #6b7280; }
+    .signout-btn {
+      font-size: 13px;
+      color: #a12c7b;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
     }
-
-    .status {
-      margin: 0;  
-      font-weight: 600;
-      font-size: 14px;
-    }
-    
-    .group {
-      margin-bottom: 20px;
-    }
-
+    .signout-btn:hover { color: #7d1e5e; }
+    h1 { margin-bottom: 8px; font-size: 28px; }
+    .subtitle { color: #6b7280; margin-bottom: 0; font-size: 14px; }
+    .status { margin: 0; font-weight: 600; font-size: 14px; }
+    .group { margin-bottom: 20px; }
     .group-title {
       margin-bottom: 12px;
       padding-bottom: 6px;
       border-bottom: 1px solid #dbe3f0;
       font-size: 16px;
     }
-
     .cards {
       display: grid;
       gap: 12px;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
-
     .card {
       background: white;
       border: 1px solid #dbe3f0;
       border-radius: 10px;
       padding: 12px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
     }
-
-    .card h3 {
-      margin: 0 0 8px;
-      margin-bottom: 18px;
-      font-size: 15px;
-    }
-
-    .meta {
-      margin: 4px 0;
-      color: #4b5563;
-      font-size: 13px;
-    }
-
-    .label {
-      font-weight: 600;
-      color: #111827;
-    }
-
+    .card h3 { margin: 0 0 18px; font-size: 15px; }
+    .meta { margin: 4px 0; color: #4b5563; font-size: 13px; }
+    .label { font-weight: 600; color: #111827; }
     .top-row {
       display: flex;
       justify-content: space-between;
@@ -86,98 +70,108 @@
       flex-wrap: wrap;
       margin-bottom: 24px;
     }
-
-    
+    a { color: #0a66c2; }
   </style>
 </head>
 <body>
   <div class="page">
-    <p><a href="index.html">Back to Home</a></p>
+    <div class="topbar">
+      <div class="topbar-left">
+        <a href="index.html">← Home</a>
+        <span class="user-info" id="user-email"></span>
+      </div>
+      <button class="signout-btn" onclick="signOut()">Sign out</button>
+    </div>
+
     <h1>Items</h1>
     <div class="top-row">
-        <p class="subtitle">List of available items</p>
-        <p class="status" id="status">Loading...</p>
+      <p class="subtitle">List of available items</p>
+      <p class="status" id="status">Loading...</p>
     </div>
     <div id="items-container"></div>
   </div>
 
   <script>
+    const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
+    const { createClient } = supabase;
+    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function signOut() {
+      await sb.auth.signOut();
+      window.location.href = 'login.html';
+    }
+
+    async function init() {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) {
+        window.location.href = 'login.html';
+        return;
+      }
+      document.getElementById('user-email').textContent = data.session.user.email;
+      loadItems();
+    }
+
     async function loadItems() {
       const status = document.getElementById('status');
       const container = document.getElementById('items-container');
 
       try {
-        const apiUrl = '/api/items';
-        const res = await fetch(apiUrl);
-
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
+        const res = await fetch('/api/items');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
-        status.textContent = `Loaded ${data.count} items`;
+        const items = data.items || [];
+        items.sort((a, b) => {
+          const t = (a.type || '').localeCompare(b.type || '');
+          return t !== 0 ? t : (a.name || '').localeCompare(b.name || '');
+        });
+
+        const grouped = {};
+        items.forEach((item) => {
+          const type = item.type || 'Other';
+          if (!grouped[type]) grouped[type] = [];
+          grouped[type].push(item);
+        });
+
+        const groupNames = Object.keys(grouped).sort();
+        status.textContent = `Loaded ${items.length} items`;
         container.innerHTML = '';
 
-const items = data.items || [];
+        groupNames.forEach((groupName) => {
+          const section = document.createElement('section');
+          section.className = 'group';
 
-items.sort((a, b) => {
-  const typeCompare = (a.type || '').localeCompare(b.type || '');
-  if (typeCompare !== 0) return typeCompare;
-  return (a.name || '').localeCompare(b.name || '');
-});
+          const heading = document.createElement('h2');
+          heading.className = 'group-title';
+          heading.textContent = `${groupName} (${grouped[groupName].length})`;
 
-const grouped = {};
+          const cards = document.createElement('div');
+          cards.className = 'cards';
 
-items.forEach((item) => {
-  const type = item.type || 'Other';
-  if (!grouped[type]) {
-    grouped[type] = [];
-  }
-  grouped[type].push(item);
-});
+          grouped[groupName].forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `
+              <h3>${item.name || 'Unnamed Item'}</h3>
+              <p class="meta"><span class="label">SKU:</span> ${item.sku || 'N/A'}</p>
+              <p class="meta"><span class="label">Qty:</span> ${item.qtyOnHand ?? 'N/A'}</p>
+              <p class="meta"><span class="label">Price:</span> ${item.unitPrice ?? 'N/A'}</p>
+            `;
+            cards.appendChild(card);
+          });
 
-const groupNames = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
-
-status.textContent = `Loaded ${items.length} items`;
-container.innerHTML = '';
-
-groupNames.forEach((groupName) => {
-  const section = document.createElement('section');
-  section.className = 'group';
-
-  const heading = document.createElement('h2');
-  heading.className = 'group-title';
-  heading.textContent = `${groupName} (${grouped[groupName].length})`;
-
-  const cards = document.createElement('div');
-  cards.className = 'cards';
-
-  grouped[groupName].forEach((item) => {
-    const card = document.createElement('div');
-    card.className = 'card';
-
-    card.innerHTML = `
-      <h3>${item.name || 'Unnamed Item'}</h3>
-      <p class="meta"><span class="label">SKU:</span> ${item.sku || 'N/A'}</p>
-      <p class="meta"><span class="label">Qty:</span> ${item.qtyOnHand ?? 'N/A'}</p>
-      <p class="meta"><span class="label">Price:</span> ${item.unitPrice ?? 'N/A'}</p>
-    `;
-
-    cards.appendChild(card);
-  });
-
-  section.appendChild(heading);
-  section.appendChild(cards);
-  container.appendChild(section);
-});
-    } catch (err) {
-  console.error('loadItems failed:', err);
-  status.textContent = `Failed to load items: ${err.message}`;
-    }
+          section.appendChild(heading);
+          section.appendChild(cards);
+          container.appendChild(section);
+        });
+      } catch (err) {
+        console.error('loadItems failed:', err);
+        status.textContent = `Failed to load items: ${err.message}`;
+      }
     }
 
-    loadItems();
+    init();
   </script>
 </body>
 </html>

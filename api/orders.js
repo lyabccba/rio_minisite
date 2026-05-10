@@ -23,19 +23,21 @@ async function qboFetch(urlPath) {
 
 module.exports = async (req, res) => {
   try {
-    // 1. Verify user token
     const authHeader = req.headers.authorization || '';
     if (!authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ error: 'Missing bearer token' });
     }
 
     const token = authHeader.replace('Bearer ', '').trim();
-    const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token);
+    const {
+      data: { user },
+      error: userError
+    } = await supabaseAdmin.auth.getUser(token);
+
     if (userError || !user) {
       return res.status(401).json({ error: 'Invalid session' });
     }
 
-    // 2. Get qbo_customer_id from profile
     const { data: profile, error: profileError } = await supabaseAdmin
       .from('profiles')
       .select('qbo_customer_id')
@@ -46,7 +48,6 @@ module.exports = async (req, res) => {
       return res.status(404).json({ error: 'No QBO customer linked to this account' });
     }
 
-    // 3. Query QBO invoices for this customer
     const customerId = profile.qbo_customer_id;
     const query = encodeURIComponent(
       `SELECT * FROM Invoice WHERE CustomerRef = '${customerId}' ORDERBY MetaData.CreateTime DESC`
@@ -54,30 +55,46 @@ module.exports = async (req, res) => {
     const data = await qboFetch(`/query?query=${query}`);
     const invoices = data.QueryResponse?.Invoice || [];
 
-    // 4. Return formatted orders
     return res.status(200).json({
       count: invoices.length,
-      orders: invoices.map(inv => ({
-        id: inv.Id,
-        docNumber: inv.DocNumber,
-        date: inv.TxnDate,
-        dueDate: inv.DueDate || null,
-        status: inv.Balance === 0 ? 'Paid' : 'Open',
-        subtotal: inv.SubTotalAmt || 0,
-        tax: inv.TxnTaxDetail?.TotalTax || 0,
-        total: inv.TotalAmt || 0,
-        balance: inv.Balance || 0,
-        lines: (inv.Line || [])
-          .filter(l => l.DetailType === 'SalesItemLineDetail')
-          .map(l => ({
+      orders: invoices.map(inv => {
+        const lines = inv.Line || [];
+        const salesLines = lines.filter(l => l.DetailType === 'SalesItemLineDetail');
+        const subtotalLine = lines.find(l => l.DetailType === 'SubTotalLineDetail');
+
+        const subtotal = Number(
+          subtotalLine?.Amount ?? salesLines.reduce((sum, l) => sum + Number(l.Amount || 0), 0) ?? 0
+        );
+        const tax = Number(inv.TxnTaxDetail?.TotalTax || 0);
+        const total = Number(inv.TotalAmt || 0);
+        const balance = Number(inv.Balance || 0);
+        const amountPaid = Math.max(total - balance, 0);
+
+        const paymentStatus =
+          balance === 0 ? 'Paid' :
+          amountPaid > 0 ? 'Partially Paid' :
+          'Open';
+
+        return {
+          id: inv.Id,
+          docNumber: inv.DocNumber,
+          date: inv.TxnDate,
+          dueDate: inv.DueDate || null,
+          status: paymentStatus,
+          subtotal,
+          tax,
+          total,
+          balance,
+          amountPaid,
+          lines: salesLines.map(l => ({
             name: l.Description || l.SalesItemLineDetail?.ItemRef?.name || '',
             qty: l.SalesItemLineDetail?.Qty ?? null,
             unitPrice: l.SalesItemLineDetail?.UnitPrice ?? null,
-            amount: l.Amount
+            amount: Number(l.Amount || 0)
           }))
-      }))
+        };
+      })
     });
-
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

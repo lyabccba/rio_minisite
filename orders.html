@@ -148,6 +148,7 @@
 
     .badge.paid { background: #e6f9f0; color: #1a9e5c; }
     .badge.open { background: #fff4e5; color: #e07b00; }
+    .badge.partially-paid { background: #e8f0fe; color: #1d4ed8; }
 
     .order-lines {
       display: none;
@@ -327,7 +328,7 @@ async function init() {
           </div>
           <div class="order-right">
             <div class="order-total">$${Number(order.total || 0).toFixed(2)}</div>
-            <span class="badge ${order.status.toLowerCase()}">${order.status}</span>
+            <span class="badge ${order.status.toLowerCase().replace(' ', '-')}">${order.status}</span>
           </div>
         </div>
         <div class="order-lines" id="lines-${i}">
@@ -355,6 +356,7 @@ async function init() {
             <div><span>Subtotal: </span><strong>$${Number(order.subtotal || 0).toFixed(2)}</strong></div>
             <div><span>Tax: </span><strong>$${Number(order.tax || 0).toFixed(2)}</strong></div>
             <div><span>Total: </span><strong>$${Number(order.total || 0).toFixed(2)}</strong></div>
+            <div><span>Paid: </span><strong>$${Number(order.amountPaid || 0).toFixed(2)}</strong></div>
             <div><span>Balance Due: </span><strong>$${Number(order.balance || 0).toFixed(2)}</strong></div>
           </div>
         </div>

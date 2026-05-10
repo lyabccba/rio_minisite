@@ -262,8 +262,8 @@
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://uemgwbxkfiyxjbknexdi.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVlbWd3YnhrZml5eGpia25leGRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDYzMTkwMjUsImV4cCI6MjA2MTg5NTAyNX0.MAfQkMFQJqMfKd59n6nRGxTHB3DWE3bFfHrHlmTfIUo';
+  const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
 
   const { createClient } = supabase;
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -273,14 +273,14 @@
     return data?.session?.access_token || null;
   }
 
-  async function init() {
+async function init() {
+  try {
     const token = await getToken();
     if (!token) {
-      window.location.href = 'login.html';
+      document.getElementById('orders-container').innerHTML = '<div class="error-msg">Please log in first.</div>';
       return;
     }
 
-    // Load profile
     const meRes = await fetch('/api/me', {
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -297,13 +297,15 @@
       document.getElementById('account-card').style.display = 'flex';
     }
 
-    // Load orders
     const ordersRes = await fetch('/api/orders', {
       headers: { Authorization: `Bearer ${token}` }
     });
     const ordersData = await ordersRes.json();
     renderOrders(ordersData);
+  } catch (err) {
+    document.getElementById('orders-container').innerHTML = `<div class="error-msg">Error: ${err.message}</div>`;
   }
+}
 
   function renderOrders(data) {
     const container = document.getElementById('orders-container');

@@ -44,31 +44,44 @@
     <li><a href="terms.html">Terms of Use</a></li>
   </ul>
 
-  <script>
-    const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
-    const { createClient } = supabase;
-    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+<script>
+  const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    async function loadProfile() {
-      
+  async function loadProfile() {
+    const { data } = await sb.auth.getSession();
+    const accessToken = data.session?.access_token;
+    const res = await fetch('/api/me', {
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+
+    const result = await res.json();
+    console.log('me:', result);
+
+    if (!result.profile?.qbo_customer_id) {
+      document.body.innerHTML = '<p>Account not configured.</p>';
+      return;
     }
+  }
 
-    async function init() {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) {
-        window.location.href = 'login.html';
-        return;
-      }
-      document.getElementById('user-email').textContent = data.session.user.email;
-    }
-
-    async function signOut() {
-      await sb.auth.signOut();
+  async function init() {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) {
       window.location.href = 'login.html';
+      return;
     }
+    document.getElementById('user-email').textContent = data.session.user.email;
+    await loadProfile();
+  }
 
-    init();
-  </script>
+  async function signOut() {
+    await sb.auth.signOut();
+    window.location.href = 'login.html';
+  }
+
+  init();
+</script>
 </body>
 </html>

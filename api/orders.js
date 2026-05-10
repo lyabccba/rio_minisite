@@ -63,10 +63,10 @@ module.exports = async (req, res) => {
         date: inv.TxnDate,
         dueDate: inv.DueDate || null,
         status: inv.Balance === 0 ? 'Paid' : 'Open',
-        subtotal: inv.SubTotalAmt,
-        taxTotal: inv.TaxAmt,
-        total: inv.TotalAmt,
-        balance: inv.Balance,
+        subtotal: inv.SubTotalAmt || 0,
+        tax: inv.TaxAmt || 0,
+        total: inv.TotalAmt || 0,
+        balance: inv.Balance || 0,
         lines: (inv.Line || [])
           .filter(l => l.DetailType === 'SalesItemLineDetail')
           .map(l => ({

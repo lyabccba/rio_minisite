@@ -230,7 +230,7 @@
 <body>
 
 <nav>
-  <a href="index.html" class="logo">🌿 Landscaping Co.</a>
+  <a href="index.html" class="logo">🌿 Rio Co.</a>
   <div class="nav-links">
     <a href="index.html">Home</a>
     <a href="items.html">Products</a>
@@ -252,7 +252,6 @@
     <div class="info">
       <h2 id="account-name">—</h2>
       <p id="account-email">—</p>
-      <p id="account-role">—</p>
     </div>
   </div>
 
@@ -292,7 +291,6 @@ async function init() {
       document.getElementById('avatar-initials').textContent = initials;
       document.getElementById('account-name').textContent = full_name || email;
       document.getElementById('account-email').textContent = email;
-      document.getElementById('account-role').textContent = `Role: ${role}`;
       document.getElementById('nav-user').textContent = full_name || email;
       document.getElementById('account-card').style.display = 'flex';
     }
@@ -354,6 +352,8 @@ async function init() {
             </tbody>
           </table>
           <div class="order-summary-row">
+            <div><span>Subtotal: </span><strong>$${order.subtotal.toFixed(2)}</strong></div>
+            <div><span>Tax: </span><strong>$${order.taxTotal.toFixed(2)}</strong></div>
             <div><span>Total: </span><strong>$${order.total.toFixed(2)}</strong></div>
             <div><span>Balance Due: </span><strong>$${order.balance.toFixed(2)}</strong></div>
           </div>

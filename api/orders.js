@@ -64,7 +64,7 @@ module.exports = async (req, res) => {
         dueDate: inv.DueDate || null,
         status: inv.Balance === 0 ? 'Paid' : 'Open',
         subtotal: inv.SubTotalAmt,
-        tax: inv.TaxAmt,
+        taxTotal: inv.TaxAmt,
         total: inv.TotalAmt,
         balance: inv.Balance,
         lines: (inv.Line || [])

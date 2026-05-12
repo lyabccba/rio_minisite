@@ -31,6 +31,11 @@ module.exports = async (req, res) => {
       .single();
 
     if (profileError) {
+      // If the profile simply doesn't exist yet, return 200 with a null profile 
+      // so the frontend can handle the "Not Configured" state gracefully.
+      if (profileError.code === 'PGRST116') {
+        return res.status(200).json({ user: { id: user.id, email: user.email }, profile: null });
+      }
       return res.status(500).json({ error: profileError.message });
     }
 

@@ -16,9 +16,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     nav.innerHTML = `
       <div class="logo">Rio Minisite</div>
       <div class="nav-links">
-        <a href="index.html">Dashboard</a>
+        <a href="index.html">Home</a>
         <a href="orders.html">My Orders</a>
-        <a href="items.html">Catalog</a>
+        <a href="items.html">Inventory</a>
         <span style="margin-left: 20px; color: #6c757d;">|</span>
         <span style="margin-left: 20px; font-weight: 500;">
           ${profile?.full_name || profile?.email || 'User'}

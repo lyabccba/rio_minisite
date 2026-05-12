@@ -3,19 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rio Portal</title>
+  <title>Home – Rio Minisite</title>
   <link rel="stylesheet" href="shared.css">
 </head>
 <body>
   <div class="container">
-    <h1>Rio Portal</h1>
-    <p>Welcome. Select a section below.</p>
-    <ul>
-      <li><a href="items.html">View Items</a></li>
-      <li><a href="orders.html">My Orders</a></li>
-      <li><a href="privacy.html">Privacy Policy</a></li>
-      <li><a href="terms.html">Terms of Use</a></li>
-    </ul>
+    <div style="margin: 40px 0 20px;">
+      <p style="font-size: 1.25rem; color: #6c757d;">Welcome back. Select a section below to manage your account.</p>
+    </div>
+
+    <div class="menu-grid">
+      <a href="items.html" class="menu-card">
+        <div class="icon">📦</div>
+        <h3>Inventory</h3>
+        <p>Browse products and check current stock levels.</p>
+      </a>
+      <a href="orders.html" class="menu-card">
+        <div class="icon">📋</div>
+        <h3>My Orders</h3>
+        <p>View your past invoices and payment history.</p>
+      </a>
+      <a href="privacy.html" class="menu-card">
+        <div class="icon">🛡️</div>
+        <h3>Privacy Policy</h3>
+      </a>
+      <a href="terms.html" class="menu-card">
+        <div class="icon">⚖️</div>
+        <h3>Terms of Use</h3>
+      </a>
+    </div>
   </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

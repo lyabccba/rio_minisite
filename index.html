@@ -4,85 +4,38 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rio Portal</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
-    h1 { margin-bottom: 8px; }
-    a { color: #0a66c2; }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid #dbe3f0;
-    }
-    .user-info { font-size: 13px; color: #6b7280; }
-    .signout-btn {
-      font-size: 13px;
-      color: #a12c7b;
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      text-decoration: underline;
-    }
-    .signout-btn:hover { color: #7d1e5e; }
-  </style>
+  <link rel="stylesheet" href="shared.css">
 </head>
 <body>
-  <div class="topbar">
-    <span class="user-info" id="user-email">Loading...</span>
-    <div>
-      <a href="orders.html" style ="margin-right: 16px;">My Orders</a>
-      <button class="signout-btn" onclick="signOut()">Sign out</button>
-    </div>
+  <div class="container">
+    <h1>Rio Portal</h1>
+    <p>Welcome. Select a section below.</p>
+    <ul>
+      <li><a href="items.html">View Items</a></li>
+      <li><a href="orders.html">My Orders</a></li>
+      <li><a href="privacy.html">Privacy Policy</a></li>
+      <li><a href="terms.html">Terms of Use</a></li>
+    </ul>
   </div>
 
-  <h1>Rio Portal</h1>
-  <p>Welcome. Select a section below.</p>
-  <ul>
-    <li><a href="items.html">View Items</a></li>
-    <li><a href="orders.html">My Orders</a></li>
-    <li><a href="privacy.html">Privacy Policy</a></li>
-    <li><a href="terms.html">Terms of Use</a></li>
-  </ul>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<script src="navigation.js"></script>
 <script>
-  const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
-  const { createClient } = supabase;
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  async function loadProfile() {
-    const { data } = await sb.auth.getSession();
-    const accessToken = data.session?.access_token;
+  async function loadProfile(session) {
     const res = await fetch('/api/me', {
-      headers: { Authorization: `Bearer ${accessToken}` }
+      headers: { Authorization: `Bearer ${session.access_token}` }
     });
 
     const result = await res.json();
-    console.log('me:', result);
-
     if (!result.profile?.qbo_customer_id) {
-      document.body.innerHTML = '<p>Account not configured.</p>';
-      return;
+      document.querySelector('.container').innerHTML = '<h1>Account not configured</h1><p>Please contact support to link your QuickBooks account.</p>';
     }
   }
 
   async function init() {
-    const { data } = await sb.auth.getSession();
-    if (!data.session) {
-      window.location.href = 'login.html';
-      return;
-    }
-    document.getElementById('user-email').textContent = data.session.user.email;
-    await loadProfile();
-  }
-
-  async function signOut() {
-    await sb.auth.signOut();
-    window.location.href = 'login.html';
+    const session = await requireAuth();
+    if (session) await loadProfile(session);
   }
 
   init();

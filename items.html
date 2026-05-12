@@ -4,40 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Items – Rio Portal</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="shared.css">
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      background: #f5f7fb;
-      color: #1f2937;
-      font-size: 14px;
-    }
-    .page {
+    .container {
       max-width: 1100px;
-      margin: 0 auto;
-      padding: 32px 20px 60px;
     }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid #dbe3f0;
-    }
-    .topbar-left { display: flex; align-items: center; gap: 16px; }
-    .user-info { font-size: 13px; color: #6b7280; }
-    .signout-btn {
-      font-size: 13px;
-      color: #a12c7b;
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      text-decoration: underline;
-    }
-    .signout-btn:hover { color: #7d1e5e; }
+    
     h1 { margin-bottom: 8px; font-size: 28px; }
     .subtitle { color: #6b7280; margin-bottom: 0; font-size: 14px; }
     .status { margin: 0; font-weight: 600; font-size: 14px; }
@@ -70,19 +42,10 @@
       flex-wrap: wrap;
       margin-bottom: 24px;
     }
-    a { color: #0a66c2; }
   </style>
 </head>
 <body>
-  <div class="page">
-    <div class="topbar">
-      <div class="topbar-left">
-        <a href="index.html">← Home</a>
-        <span class="user-info" id="user-email"></span>
-      </div>
-      <button class="signout-btn" onclick="signOut()">Sign out</button>
-    </div>
-
+  <div class="container">
     <h1>Items</h1>
     <div class="top-row">
       <p class="subtitle">List of available items</p>
@@ -91,25 +54,13 @@
     <div id="items-container"></div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+  <script src="navigation.js"></script>
   <script>
-    const SUPABASE_URL = 'https://kdetekpjggejwimwjqza.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_rF8mS97K7-yrj8YY9ZvSNQ_X-VzIRgu';
-    const { createClient } = supabase;
-    const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    async function signOut() {
-      await sb.auth.signOut();
-      window.location.href = 'login.html';
-    }
-
     async function init() {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) {
-        window.location.href = 'login.html';
-        return;
-      }
-      document.getElementById('user-email').textContent = data.session.user.email;
-      loadItems();
+      const session = await requireAuth();
+      if (session) loadItems();
     }
 
     async function loadItems() {

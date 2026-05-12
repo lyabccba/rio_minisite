@@ -32,6 +32,10 @@ async function refreshTokens(oldRefreshToken) {
 
   const newTokenData = JSON.parse(text);
 
+  if (!newTokenData.access_token || !newTokenData.refresh_token) {
+    throw new Error(`Invalid token response from Intuit: ${text}`);
+  }
+
   // Persist new tokens to Supabase
   await supabaseAdmin
     .from('qbo_tokens')
@@ -46,7 +50,10 @@ async function refreshTokens(oldRefreshToken) {
 }
 
 async function qboFetch(urlPath, accessToken) {
-  const baseUrl = `https://sandbox-quickbooks.api.intuit.com/v3/company/${process.env.QBO_REALM_ID}`;
+  const isSandbox = process.env.QBO_REALM_ID.length > 15 || process.env.QBO_REALM_ID.startsWith('462');
+  const baseUrl = isSandbox 
+    ? `https://sandbox-quickbooks.api.intuit.com/v3/company/${process.env.QBO_REALM_ID}`
+    : `https://quickbooks.api.intuit.com/v3/company/${process.env.QBO_REALM_ID}`;
 
   const res = await fetch(`${baseUrl}${urlPath}`, {
     method: 'GET',

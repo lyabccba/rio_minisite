@@ -5,7 +5,7 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-async function refreshTokens() {
+async function refreshTokens(oldRefreshToken) {
   const tokenUrl = 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer';
 
   const basicAuth = Buffer.from(
@@ -14,7 +14,7 @@ async function refreshTokens() {
 
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
-    refresh_token: process.env.QBO_REFRESH_TOKEN
+    refresh_token: oldRefreshToken
   });
 
   const res = await fetch(tokenUrl, {
@@ -32,7 +32,19 @@ async function refreshTokens() {
     throw new Error(`Refresh failed: ${res.status} ${text}`);
   }
 
-  return JSON.parse(text);
+  const newTokenData = JSON.parse(text);
+
+  // Persist new tokens to Supabase
+  await supabaseAdmin
+    .from('qbo_tokens')
+    .update({
+      access_token: newTokenData.access_token,
+      refresh_token: newTokenData.refresh_token,
+      updated_at: new Date()
+    })
+    .eq('id', 1);
+
+  return newTokenData;
 }
 
 async function qboFetch(urlPath, accessToken) {
@@ -89,13 +101,19 @@ module.exports = async (req, res) => {
     );
     const urlPath = `/query?query=${query}`;
 
-    let accessToken = process.env.QBO_ACCESS_TOKEN;
-    let result = await qboFetch(urlPath, accessToken);
+    // 1. Get current tokens from Supabase instead of process.env
+    const { data: qboConfig, error: qboError } = await supabaseAdmin
+      .from('qbo_tokens')
+      .select('*')
+      .single();
+
+    if (qboError || !qboConfig) throw new Error('Could not find QBO tokens in database');
+
+    let result = await qboFetch(urlPath, qboConfig.access_token);
 
     if (result.status === 401) {
-      const refreshed = await refreshTokens();
-      accessToken = refreshed.access_token;
-      result = await qboFetch(urlPath, accessToken);
+      const refreshed = await refreshTokens(qboConfig.refresh_token);
+      result = await qboFetch(urlPath, refreshed.access_token);
     }
 
     if (!result.ok) {

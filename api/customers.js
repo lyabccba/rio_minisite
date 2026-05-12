@@ -1,4 +1,11 @@
-async function refreshTokens() {
+const { createClient } = require('@supabase/supabase-js');
+
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+async function refreshTokens(oldRefreshToken) {
   const tokenUrl = 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer';
 
   const basicAuth = Buffer.from(
@@ -7,7 +14,7 @@ async function refreshTokens() {
 
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
-    refresh_token: process.env.QBO_REFRESH_TOKEN
+    refresh_token: oldRefreshToken
   });
 
   const res = await fetch(tokenUrl, {
@@ -22,7 +29,20 @@ async function refreshTokens() {
 
   const text = await res.text();
   if (!res.ok) throw new Error(`Refresh failed: ${res.status} ${text}`);
-  return JSON.parse(text);
+
+  const newTokenData = JSON.parse(text);
+
+  // Persist new tokens to Supabase
+  await supabaseAdmin
+    .from('qbo_tokens')
+    .update({
+      access_token: newTokenData.access_token,
+      refresh_token: newTokenData.refresh_token,
+      updated_at: new Date()
+    })
+    .eq('id', 1);
+
+  return newTokenData;
 }
 
 async function qboFetch(urlPath, accessToken) {
@@ -50,10 +70,18 @@ module.exports = async (req, res) => {
     const query = encodeURIComponent('SELECT Id, DisplayName, PrimaryEmailAddr FROM Customer MAXRESULTS 100');
     const urlPath = `/query?query=${query}`;
 
-    let result = await qboFetch(urlPath, process.env.QBO_ACCESS_TOKEN);
+    // Get current tokens from Supabase
+    const { data: qboConfig, error: qboError } = await supabaseAdmin
+      .from('qbo_tokens')
+      .select('*')
+      .single();
+
+    if (qboError || !qboConfig) throw new Error('Could not find QBO tokens in database');
+
+    let result = await qboFetch(urlPath, qboConfig.access_token);
 
     if (result.status === 401) {
-      const refreshed = await refreshTokens();
+      const refreshed = await refreshTokens(qboConfig.refresh_token);
       result = await qboFetch(urlPath, refreshed.access_token);
     }
 

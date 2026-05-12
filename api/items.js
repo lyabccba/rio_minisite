@@ -1,4 +1,11 @@
-async function refreshTokens() {
+const { createClient } = require('@supabase/supabase-js');
+
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+async function refreshTokens(oldRefreshToken) {
   const tokenUrl = 'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer';
 
   const basicAuth = Buffer.from(
@@ -7,7 +14,7 @@ async function refreshTokens() {
 
   const body = new URLSearchParams({
     grant_type: 'refresh_token',
-    refresh_token: process.env.QBO_REFRESH_TOKEN
+    refresh_token: oldRefreshToken
   });
 
   const res = await fetch(tokenUrl, {
@@ -25,7 +32,19 @@ async function refreshTokens() {
     throw new Error(`Refresh failed: ${res.status} ${text}`);
   }
 
-  return JSON.parse(text);
+  const newTokenData = JSON.parse(text);
+
+  // Persist new tokens to Supabase
+  await supabaseAdmin
+    .from('qbo_tokens')
+    .update({
+      access_token: newTokenData.access_token,
+      refresh_token: newTokenData.refresh_token,
+      updated_at: new Date()
+    })
+    .eq('id', 1);
+
+  return newTokenData;
 }
 
 async function qboFetch(urlPath, accessToken) {
@@ -40,42 +59,38 @@ async function qboFetch(urlPath, accessToken) {
   });
 
   const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`QBO request failed: ${res.status} ${text}`);
-  }
-
-  return JSON.parse(text);
+  return {
+    ok: res.ok,
+    status: res.status,
+    text
+  };
 }
 
 module.exports = async (req, res) => {
   try {
-    let accessToken = process.env.QBO_ACCESS_TOKEN;
+    const query = encodeURIComponent('SELECT * FROM Item');
+    const urlPath = `/query?query=${query}`;
 
-    try {
-      const query = encodeURIComponent('SELECT * FROM Item');
-      const data = await qboFetch(`/query?query=${query}`, accessToken);
-      const items = data.QueryResponse.Item || [];
+    // Get current tokens from Supabase
+    const { data: qboConfig, error: qboError } = await supabaseAdmin
+      .from('qbo_tokens')
+      .select('*')
+      .single();
 
-      return res.status(200).json({
-        count: items.length,
-        items: items.map(item => ({
-          id: item.Id,
-          name: item.Name,
-          sku: item.Sku || '',
-          qtyOnHand: item.QtyOnHand ?? null,
-          unitPrice: item.UnitPrice ?? null,
-          type: item.Type
-        }))
-      });
-    } catch (err) {
-      if (!String(err.message).includes('401')) throw err;
+    if (qboError || !qboConfig) throw new Error('Could not find QBO tokens in database');
+
+    let result = await qboFetch(urlPath, qboConfig.access_token);
+
+    if (result.status === 401) {
+      const refreshed = await refreshTokens(qboConfig.refresh_token);
+      result = await qboFetch(urlPath, refreshed.access_token);
     }
 
-    const refreshed = await refreshTokens();
-    accessToken = refreshed.access_token;
+    if (!result.ok) {
+      throw new Error(`QBO error: ${result.status} ${result.text}`);
+    }
 
-    const query = encodeURIComponent('SELECT * FROM Item');
-    const data = await qboFetch(`/query?query=${query}`, accessToken);
+    const data = JSON.parse(result.text);
     const items = data.QueryResponse.Item || [];
 
     return res.status(200).json({
@@ -87,8 +102,7 @@ module.exports = async (req, res) => {
         qtyOnHand: item.QtyOnHand ?? null,
         unitPrice: item.UnitPrice ?? null,
         type: item.Type
-      })),
-      warning: 'Access token was refreshed in-memory only; refresh token persistence not implemented.'
+      }))
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

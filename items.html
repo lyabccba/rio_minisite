@@ -206,7 +206,7 @@
         btn.disabled = true;
         btn.textContent = 'Processing...';
         
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session } } = await sb.auth.getSession();
         const res = await fetch('/api/create_order', {
           method: 'POST',
           headers: {

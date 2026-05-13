@@ -67,6 +67,7 @@ module.exports = async (req, res) => {
     // 5. Calculate Tax (13% for California) and Transaction Date
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
+    const totalWithTax = subtotal + taxAmount;
 
     // 6. Fetch the internal TaxRate ID for the active tax code
     const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
@@ -83,6 +84,7 @@ module.exports = async (req, res) => {
     const invoiceBody = {
       TxnDate: txnDate,
       GlobalTaxCalculation: 'TaxExcluded',
+      TotalAmt: totalWithTax,
       Line: [
         {
           Description: `Order for ${item.Name}`,
@@ -103,6 +105,13 @@ module.exports = async (req, res) => {
         PostalCode: "90001",
         Country: "USA"
       },
+      ShipAddr: {
+        Line1: "Customer Address",
+        City: "Los Angeles",
+        CountrySubDivisionCode: "CA",
+        PostalCode: "90001",
+        Country: "USA"
+      },
       TxnTaxDetail: {
         TotalTax: taxAmount,
         TaxLine: taxRateId ? [
@@ -110,6 +119,7 @@ module.exports = async (req, res) => {
             Amount: taxAmount,
             DetailType: "TaxLineDetail",
             TaxLineDetail: {
+              TaxPercent: 13,
               TaxRateRef: { value: taxRateId }
             }
           }

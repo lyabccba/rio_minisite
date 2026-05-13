@@ -68,13 +68,18 @@ module.exports = async (req, res) => {
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
 
+    // 6. Fetch the internal TaxRate ID for the active tax code
+    const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
+    const activeTaxCode = taxCodeData.QueryResponse?.TaxCode?.[0];
+    const taxRateId = activeTaxCode?.SalesTaxRateList?.TaxRateDetail?.[0]?.TaxRateRef?.value;
+
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
     if (item.InvStartDate && item.InvStartDate > txnDate) {
       txnDate = item.InvStartDate;
     }
 
-    // 6. Create the Invoice in QBO
+    // 7. Create the Invoice in QBO
     const invoiceBody = {
       TxnDate: txnDate,
       GlobalTaxCalculation: 'TaxExcluded',
@@ -99,7 +104,16 @@ module.exports = async (req, res) => {
         Country: "USA"
       },
       TxnTaxDetail: {
-        TotalTax: taxAmount
+        TotalTax: taxAmount,
+        TaxLine: taxRateId ? [
+          {
+            Amount: taxAmount,
+            DetailType: "TaxLineDetail",
+            TaxLineDetail: {
+              TaxRateRef: { value: taxRateId }
+            }
+          }
+        ] : []
       },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 

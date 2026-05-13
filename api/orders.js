@@ -54,7 +54,12 @@ module.exports = async (req, res) => {
           0
         );
 
-        const tax = Number(inv.TxnTaxDetail?.TotalTax || 0);
+        // Try to get TotalTax, or sum the tax lines if TotalTax is missing
+        let tax = Number(inv.TxnTaxDetail?.TotalTax || 0);
+        if (tax === 0 && inv.TxnTaxDetail?.TaxLine) {
+          tax = inv.TxnTaxDetail.TaxLine.reduce((sum, tl) => sum + Number(tl.Amount || 0), 0);
+        }
+
         const total = Number(inv.TotalAmt || 0);
         const balance = Number(inv.Balance || 0);
         const amountPaid = Math.max(total - balance, 0);

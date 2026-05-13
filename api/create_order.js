@@ -64,12 +64,16 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Create the Invoice in QBO
+    // 5. Calculate Tax (8%)
+    const subtotal = item.UnitPrice * quantity;
+    const taxAmount = Math.round(subtotal * 0.08 * 100) / 100;
+
+    // 6. Create the Invoice in QBO
     const invoiceBody = {
       Line: [
         {
           Description: `Order for ${item.Name}`,
-          Amount: item.UnitPrice * quantity,
+          Amount: subtotal,
           DetailType: "SalesItemLineDetail",
           SalesItemLineDetail: {
             ItemRef: { value: item.Id, name: item.Name },
@@ -79,6 +83,9 @@ module.exports = async (req, res) => {
           }
         }
       ],
+      TxnTaxDetail: {
+        TotalTax: taxAmount
+      },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 
       },

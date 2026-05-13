@@ -64,8 +64,10 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Subtotal
+    // 5. Calculate Subtotal and Tax (13%)
     const subtotal = item.UnitPrice * quantity;
+    const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
+    const totalWithTax = subtotal + taxAmount;
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
@@ -74,11 +76,12 @@ module.exports = async (req, res) => {
     }
 
     // 6. Create the Invoice in QBO.
-    // For US companies, we use the constant 'TAX' for TaxCodeRef.
-    // We also provide ShipAddr to ensure the Automated Sales Tax (AST) engine 
-    // triggers correctly during API creation.
+    // To ensure the tax and total appear correctly on the frontend immediately,
+    // we explicitly set TotalAmt and TotalTax, bypassing the initial AST calculation delay.
     const invoiceBody = {
       TxnDate: txnDate,
+      GlobalTaxCalculation: 'TaxExcluded',
+      TotalAmt: totalWithTax,
       Line: [
         {
           Description: `Order for ${item.Name}`,
@@ -92,19 +95,8 @@ module.exports = async (req, res) => {
           }
         }
       ],
-      BillAddr: {
-        Line1: "Customer Address",
-        City: "Los Angeles",
-        CountrySubDivisionCode: "CA",
-        PostalCode: "90001",
-        Country: "USA"
-      },
-      ShipAddr: {
-        Line1: "Customer Address",
-        City: "Los Angeles",
-        CountrySubDivisionCode: "CA",
-        PostalCode: "90001",
-        Country: "USA"
+      TxnTaxDetail: {
+        TotalTax: taxAmount
       },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 

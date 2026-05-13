@@ -64,11 +64,10 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Tax (8%)
+    // 5. Calculate Tax and Transaction Date
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.08 * 100) / 100;
 
-    // Ensure transaction date is not before inventory start date (fixes Error 400)
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
     if (item.InvStartDate && item.InvStartDate > txnDate) {
@@ -78,6 +77,7 @@ module.exports = async (req, res) => {
     // 7. Create the Invoice in QBO
     const invoiceBody = {
       TxnDate: txnDate,
+      GlobalTaxCalculation: 'TaxExcluded',
       Line: [
         {
           Description: `Order for ${item.Name}`,
@@ -91,6 +91,13 @@ module.exports = async (req, res) => {
           }
         }
       ],
+      BillAddr: {
+        Line1: "Customer Address",
+        City: "Los Angeles",
+        CountrySubDivisionCode: "CA",
+        PostalCode: "90001",
+        Country: "USA"
+      },
       TxnTaxDetail: {
         TotalTax: taxAmount
       },

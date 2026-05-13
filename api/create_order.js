@@ -64,15 +64,12 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Tax (13% for California) and Transaction Date
+    // 5. Calculate Subtotal and fetch the specific TaxCode ID
     const subtotal = item.UnitPrice * quantity;
-    const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
-    const totalWithTax = subtotal + taxAmount;
 
-    // 6. Fetch the internal TaxRate ID for the active tax code
     const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
     const activeTaxCode = taxCodeData.QueryResponse?.TaxCode?.[0];
-    const taxRateId = activeTaxCode?.SalesTaxRateList?.TaxRateDetail?.[0]?.TaxRateRef?.value;
+    const taxCodeId = activeTaxCode?.Id || 'TAX';
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
@@ -80,11 +77,11 @@ module.exports = async (req, res) => {
       txnDate = item.InvStartDate;
     }
 
-    // 7. Create the Invoice in QBO
+    // 6. Create the Invoice in QBO
+    // We remove TotalAmt and TxnTaxDetail to let QBO calculate the tax natively
+    // based on the specific TaxCodeId provided on the line item.
     const invoiceBody = {
       TxnDate: txnDate,
-      GlobalTaxCalculation: 'TaxExcluded',
-      TotalAmt: totalWithTax,
       Line: [
         {
           Description: `Order for ${item.Name}`,
@@ -94,7 +91,7 @@ module.exports = async (req, res) => {
             ItemRef: { value: item.Id, name: item.Name },
             Qty: quantity,
             UnitPrice: item.UnitPrice,
-            TaxCodeRef: { value: 'TAX' }
+            TaxCodeRef: { value: taxCodeId }
           }
         }
       ],
@@ -104,26 +101,6 @@ module.exports = async (req, res) => {
         CountrySubDivisionCode: "CA",
         PostalCode: "90001",
         Country: "USA"
-      },
-      ShipAddr: {
-        Line1: "Customer Address",
-        City: "Los Angeles",
-        CountrySubDivisionCode: "CA",
-        PostalCode: "90001",
-        Country: "USA"
-      },
-      TxnTaxDetail: {
-        TotalTax: taxAmount,
-        TaxLine: taxRateId ? [
-          {
-            Amount: taxAmount,
-            DetailType: "TaxLineDetail",
-            TaxLineDetail: {
-              TaxPercent: 13,
-              TaxRateRef: { value: taxRateId }
-            }
-          }
-        ] : []
       },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 

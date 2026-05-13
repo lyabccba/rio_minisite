@@ -64,9 +64,13 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Tax and Transaction Date
+    // 5. Calculate Tax (13% for Ontario) and Transaction Date
     const subtotal = item.UnitPrice * quantity;
-    const taxAmount = Math.round(subtotal * 0.08 * 100) / 100;
+    const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
+
+    // 6. Fetch the active TaxCode ID (Toronto 13%)
+    const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
+    const taxCodeId = taxCodeData.QueryResponse?.TaxCode?.[0]?.Id || 'TAX';
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
@@ -74,7 +78,7 @@ module.exports = async (req, res) => {
       txnDate = item.InvStartDate;
     }
 
-    // 7. Create the Invoice in QBO
+    // 8. Create the Invoice in QBO
     const invoiceBody = {
       TxnDate: txnDate,
       GlobalTaxCalculation: 'TaxExcluded',
@@ -87,17 +91,16 @@ module.exports = async (req, res) => {
             ItemRef: { value: item.Id, name: item.Name },
             Qty: quantity,
             UnitPrice: item.UnitPrice,
-            Taxable: true,
-            TaxCodeRef: { value: 'TAX' }
+            TaxCodeRef: { value: taxCodeId }
           }
         }
       ],
       BillAddr: {
         Line1: "Customer Address",
-        City: "Los Angeles",
-        CountrySubDivisionCode: "CA",
-        PostalCode: "90001",
-        Country: "USA"
+        City: "Toronto",
+        CountrySubDivisionCode: "ON",
+        PostalCode: "M5V 2H1",
+        Country: "Canada"
       },
       TxnTaxDetail: {
         TotalTax: taxAmount

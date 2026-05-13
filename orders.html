@@ -252,6 +252,7 @@ async function init() {
           </div>
         </div>
         <div class="order-lines" id="lines-${i}">
+          ${order.memo ? `<div style="margin-top:12px; padding:10px; background:#fff9db; border-radius:6px; font-size:0.85rem; color:#856404; border:1px solid #ffeeba;"><strong>Hold Info:</strong> ${order.memo}</div>` : ''}
           <table>
             <thead>
               <tr>

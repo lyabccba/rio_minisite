@@ -74,7 +74,8 @@ module.exports = async (req, res) => {
           SalesItemLineDetail: {
             ItemRef: { value: item.Id, name: item.Name },
             Qty: quantity,
-            UnitPrice: item.UnitPrice
+            UnitPrice: item.UnitPrice,
+            TaxCodeRef: { value: 'TAX' }
           }
         }
       ],

@@ -70,6 +70,7 @@ module.exports = async (req, res) => {
           date: inv.TxnDate,
           dueDate: inv.DueDate || null,
           status: paymentStatus,
+          memo: inv.CustomerMemo?.value || '',
           subtotal,
           tax,
           total,

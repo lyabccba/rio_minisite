@@ -68,10 +68,11 @@ module.exports = async (req, res) => {
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
 
-    // Look up the internal TaxRate ID for the 13% rate
-    // In AST companies, explicitly linking the rate in the detail helps force the calculation
-    const taxRateData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxRate WHERE RateValue = 13 AND Active = true")}`);
-    const taxRateId = taxRateData.QueryResponse?.TaxRate?.[0]?.Id;
+    // Look up the active TaxCode and extract the associated TaxRate ID
+    // This avoids the syntax error with RateValue filtering in US QBO companies
+    const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
+    const activeTaxCode = taxCodeData.QueryResponse?.TaxCode?.[0];
+    const taxRateId = activeTaxCode?.SalesTaxRateList?.TaxRateDetail?.[0]?.TaxRateRef?.value;
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;

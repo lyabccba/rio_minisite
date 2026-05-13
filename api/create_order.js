@@ -100,16 +100,7 @@ module.exports = async (req, res) => {
         Country: "USA"
       },
       TxnTaxDetail: {
-        TotalTax: taxAmount,
-        TaxLine: [
-          {
-            Amount: taxAmount,
-            DetailType: "TaxLineDetail",
-            TaxLineDetail: {
-              NetAmountTaxable: subtotal
-            }
-          }
-        ]
+        TotalTax: taxAmount
       },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 

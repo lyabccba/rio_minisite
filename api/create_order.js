@@ -68,8 +68,16 @@ module.exports = async (req, res) => {
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.08 * 100) / 100;
 
-    // 6. Create the Invoice in QBO
+    // Ensure transaction date is not before inventory start date (fixes Error 400)
+    const today = new Date().toISOString().split('T')[0];
+    let txnDate = today;
+    if (item.InvStartDate && item.InvStartDate > txnDate) {
+      txnDate = item.InvStartDate;
+    }
+
+    // 7. Create the Invoice in QBO
     const invoiceBody = {
+      TxnDate: txnDate,
       Line: [
         {
           Description: `Order for ${item.Name}`,

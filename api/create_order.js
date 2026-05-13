@@ -64,10 +64,14 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Subtotal and Tax (13%)
+    // 5. Calculate Subtotal and find Tax Rate
     const subtotal = item.UnitPrice * quantity;
     const taxAmount = Math.round(subtotal * 0.13 * 100) / 100;
-    const totalWithTax = subtotal + taxAmount;
+
+    // Look up the internal TaxRate ID for the 13% rate
+    // In AST companies, explicitly linking the rate in the detail helps force the calculation
+    const taxRateData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxRate WHERE RateValue = 13 AND Active = true")}`);
+    const taxRateId = taxRateData.QueryResponse?.TaxRate?.[0]?.Id;
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
@@ -76,12 +80,11 @@ module.exports = async (req, res) => {
     }
 
     // 6. Create the Invoice in QBO.
-    // To ensure the tax and total appear correctly on the frontend immediately,
-    // we explicitly set TotalAmt and TotalTax, bypassing the initial AST calculation delay.
+    // We remove TotalAmt to let QBO sum lines and tax natively. 
+    // Providing explicit TaxLine detail to force the calculation on POST.
     const invoiceBody = {
       TxnDate: txnDate,
       GlobalTaxCalculation: 'TaxExcluded',
-      TotalAmt: totalWithTax,
       Line: [
         {
           Description: `Order for ${item.Name}`,
@@ -96,7 +99,19 @@ module.exports = async (req, res) => {
         }
       ],
       TxnTaxDetail: {
-        TotalTax: taxAmount
+        TotalTax: taxAmount,
+        TaxLine: taxRateId ? [
+          {
+            Amount: taxAmount,
+            DetailType: "TaxLineDetail",
+            TaxLineDetail: {
+              TaxRateRef: { value: taxRateId },
+              PercentBased: true,
+              TaxPercent: 13,
+              NetAmountTaxable: subtotal
+            }
+          }
+        ] : []
       },
       CustomerMemo: { 
         value: `The placed items will only be held for 5 days (until ${formattedDate}). Either make the payment to confirm or the order will be released.` 

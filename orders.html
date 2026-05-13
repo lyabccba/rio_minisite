@@ -156,6 +156,50 @@
     .order-summary-row span { color: #888; }
     .order-summary-row strong { color: #1a1a2e; }
 
+    /* Filter and Pagination Styles */
+    .filter-bar {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      background: #f8f9fa;
+      padding: 12px 20px;
+      border-radius: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-group { display: flex; align-items: center; gap: 8px; }
+    .filter-bar select {
+      padding: 6px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      margin-top: 24px;
+      padding-bottom: 40px;
+    }
+    .pagination button {
+      padding: 8px 16px;
+      border: 1px solid #0ea5e9;
+      background: white;
+      color: #0ea5e9;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .pagination button:disabled {
+      border-color: #ddd;
+      color: #aaa;
+      cursor: not-allowed;
+    }
+    #page-info { font-size: 0.9rem; color: #666; }
+
     .loading {
       text-align: center;
       padding: 60px 0;
@@ -187,6 +231,26 @@
     </div>
   </div>
 
+  <div class="filter-bar" id="filter-controls" style="display:none">
+    <div class="filter-group">
+      <label for="status-filter" style="font-size: 0.85rem; font-weight: 600;">Status:</label>
+      <select id="status-filter" onchange="applyFilters()">
+        <option value="all">All Orders</option>
+        <option value="open">Open</option>
+        <option value="paid">Paid</option>
+        <option value="partially-paid">Partially Paid</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="page-size" style="font-size: 0.85rem; font-weight: 600;">Show:</label>
+      <select id="page-size" onchange="applyFilters()">
+        <option value="10">10 per page</option>
+        <option value="20">20 per page</option>
+        <option value="50">50 per page</option>
+      </select>
+    </div>
+  </div>
+
   <div id="orders-container">
     <div class="loading">Loading your orders...</div>
   </div>
@@ -196,6 +260,11 @@
 <script src="auth.js"></script>
 <script src="navigation.js"></script>
 <script>
+let allOrders = [];
+let filteredOrders = [];
+let currentPage = 1;
+let pageSize = 10;
+
 async function init() {
   try {
     const session = await requireAuth();
@@ -220,10 +289,46 @@ async function init() {
       headers: { Authorization: `Bearer ${token}` }
     });
     const ordersData = await ordersRes.json();
-    renderOrders(ordersData);
+    
+    if (ordersData.orders) {
+      allOrders = ordersData.orders;
+      filteredOrders = [...allOrders];
+      document.getElementById('filter-controls').style.display = 'flex';
+      renderPage();
+    } else {
+      renderOrders(ordersData);
+    }
   } catch (err) {
     document.getElementById('orders-container').innerHTML = `<div class="error-msg">Error: ${err.message}</div>`;
   }
+}
+
+function applyFilters() {
+  const status = document.getElementById('status-filter').value;
+  pageSize = parseInt(document.getElementById('page-size').value);
+  
+  if (status === 'all') {
+    filteredOrders = [...allOrders];
+  } else {
+    filteredOrders = allOrders.filter(o => o.status.toLowerCase().replace(' ', '-') === status);
+  }
+  
+  currentPage = 1;
+  renderPage();
+}
+
+function changePage(delta) {
+  currentPage += delta;
+  renderPage();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderPage() {
+  const start = (currentPage - 1) * pageSize;
+  const end = start + pageSize;
+  const pageData = filteredOrders.slice(start, end);
+  renderOrders({ orders: pageData });
+  updatePaginationUI();
 }
 
   function renderOrders(data) {
@@ -241,7 +346,7 @@ async function init() {
 
     container.innerHTML = data.orders.map((order, i) => `
       <div class="order-card">
-        <div class="order-header" onclick="toggleLines(${i})">
+        <div class="order-header" onclick="toggleLines('${order.id}')">
           <div class="order-meta">
             <h3>Invoice #${order.docNumber}</h3>
             <p>Date: ${order.date}${order.dueDate ? ' &nbsp;·&nbsp; Due: ' + order.dueDate : ''}</p>
@@ -251,7 +356,7 @@ async function init() {
             <span class="badge ${order.status.toLowerCase().replace(' ', '-')}">${order.status}</span>
           </div>
         </div>
-        <div class="order-lines" id="lines-${i}">
+        <div class="order-lines" id="lines-${order.id}">
           ${order.memo ? `<div style="margin-top:12px; padding:10px; background:#fff9db; border-radius:6px; font-size:0.85rem; color:#856404; border:1px solid #ffeeba;"><strong>Hold Info:</strong> ${order.memo}</div>` : ''}
           <table>
             <thead>
@@ -285,8 +390,24 @@ async function init() {
     `).join('');
   }
 
-  function toggleLines(i) {
-    const el = document.getElementById(`lines-${i}`);
+  function updatePaginationUI() {
+    const existingPagination = document.getElementById('pagination-controls');
+    if (existingPagination) existingPagination.remove();
+
+    const totalPages = Math.ceil(filteredOrders.length / pageSize) || 1;
+    
+    const paginationHtml = `
+      <div class="pagination" id="pagination-controls">
+        <button onclick="changePage(-1)" ${currentPage === 1 ? 'disabled' : ''}>Previous</button>
+        <span id="page-info">Page ${currentPage} of ${totalPages}</span>
+        <button onclick="changePage(1)" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+      </div>
+    `;
+    document.getElementById('orders-container').insertAdjacentHTML('afterend', paginationHtml);
+  }
+
+  function toggleLines(id) {
+    const el = document.getElementById(`lines-${id}`);
     el.classList.toggle('expanded');
   }
 

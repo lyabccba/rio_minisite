@@ -64,12 +64,8 @@ module.exports = async (req, res) => {
       year: 'numeric' 
     });
 
-    // 5. Calculate Subtotal and fetch the specific TaxCode ID
+    // 5. Calculate Subtotal
     const subtotal = item.UnitPrice * quantity;
-
-    const taxCodeData = await qboRequest(`/query?query=${encodeURIComponent("SELECT * FROM TaxCode WHERE Active = true")}`);
-    const activeTaxCode = taxCodeData.QueryResponse?.TaxCode?.[0];
-    const taxCodeId = activeTaxCode?.Id || 'TAX';
 
     const today = new Date().toISOString().split('T')[0];
     let txnDate = today;
@@ -77,9 +73,10 @@ module.exports = async (req, res) => {
       txnDate = item.InvStartDate;
     }
 
-    // 6. Create the Invoice in QBO
-    // We remove TotalAmt and TxnTaxDetail to let QBO calculate the tax natively
-    // based on the specific TaxCodeId provided on the line item.
+    // 6. Create the Invoice in QBO.
+    // For US companies, we use the constant 'TAX' for TaxCodeRef.
+    // We also provide ShipAddr to ensure the Automated Sales Tax (AST) engine 
+    // triggers correctly during API creation.
     const invoiceBody = {
       TxnDate: txnDate,
       Line: [
@@ -91,11 +88,18 @@ module.exports = async (req, res) => {
             ItemRef: { value: item.Id, name: item.Name },
             Qty: quantity,
             UnitPrice: item.UnitPrice,
-            TaxCodeRef: { value: taxCodeId }
+            TaxCodeRef: { value: 'TAX' }
           }
         }
       ],
       BillAddr: {
+        Line1: "Customer Address",
+        City: "Los Angeles",
+        CountrySubDivisionCode: "CA",
+        PostalCode: "90001",
+        Country: "USA"
+      },
+      ShipAddr: {
         Line1: "Customer Address",
         City: "Los Angeles",
         CountrySubDivisionCode: "CA",

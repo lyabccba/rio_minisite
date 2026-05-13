@@ -47,7 +47,7 @@ async function updateTokens(access, refresh) {
   }).eq('id', 1);
 }
 
-async function refreshAndRetry(oldRefreshToken, urlPath) {
+async function refreshAndRetry(oldRefreshToken, urlPath, method, body) {
   const auth = Buffer.from(`${process.env.INTUIT_CLIENT_ID}:${process.env.INTUIT_CLIENT_SECRET}`).toString('base64');
   const res = await fetch('https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer', {
     method: 'POST',
@@ -61,25 +61,28 @@ async function refreshAndRetry(oldRefreshToken, urlPath) {
   const data = JSON.parse(text);
   
   await updateTokens(data.access_token, data.refresh_token);
-  return qboRequest(urlPath, data.access_token);
+  return qboRequest(urlPath, method, body, data.access_token);
 }
 
-async function qboRequest(urlPath, token = null) {
+async function qboRequest(urlPath, method = 'GET', body = null, token = null) {
   const currentTokens = token ? { access_token: token } : await getTokens();
   const realmId = process.env.QBO_REALM_ID;
   const isSandbox = realmId.startsWith('462') || realmId.startsWith('913') || realmId.length > 15;
   const baseUrl = isSandbox ? 'https://sandbox-quickbooks.api.intuit.com' : 'https://quickbooks.api.intuit.com';
   
   const res = await fetch(`${baseUrl}/v3/company/${realmId}${urlPath}`, {
+    method,
     headers: { 
       'Authorization': `Bearer ${currentTokens.access_token}`, 
-      'Accept': 'application/json' 
-    }
+      'Accept': 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: body ? JSON.stringify(body) : null
   });
 
   if (res.status === 401 && !token) {
     const tokens = await getTokens();
-    return refreshAndRetry(tokens.refresh_token, urlPath);
+    return refreshAndRetry(tokens.refresh_token, urlPath, method, body);
   }
 
   const text = await res.text();

@@ -42,6 +42,50 @@
       flex-wrap: wrap;
       margin-bottom: 24px;
     }
+    .order-controls {
+      margin-top: 15px;
+      padding-top: 12px;
+      border-top: 1px solid #f3f4f6;
+    }
+    .qty-selector {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .qty-btn {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .qty-btn:hover { background: #f9fafb; }
+    .qty-input {
+      width: 45px;
+      text-align: center;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      padding: 3px 0;
+    }
+    .buy-btn {
+      width: 100%;
+      background: #0ea5e9;
+      color: white;
+      border: none;
+      padding: 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .buy-btn:hover { background: #0284c7; }
+    .buy-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   </style>
 </head>
 <body>
@@ -103,11 +147,32 @@
           grouped[groupName].forEach((item) => {
             const card = document.createElement('div');
             card.className = 'card';
+            
+            const isInventory = item.type === 'Inventory';
+            const hasStock = (item.qtyOnHand || 0) > 0;
+            
+            let orderSection = '';
+            if (isInventory && hasStock) {
+              orderSection = `
+                <div class="order-controls">
+                  <div class="qty-selector">
+                    <button class="qty-btn" onclick="updateQty('${item.id}', -1)">−</button>
+                    <input type="number" class="qty-input" id="qty-${item.id}" value="1" min="1" max="${item.qtyOnHand}">
+                    <button class="qty-btn" onclick="updateQty('${item.id}', 1)">+</button>
+                  </div>
+                  <button class="buy-btn" id="btn-${item.id}" onclick="placeOrder('${item.id}', '${item.name.replace(/'/g, "\\'")}')">Buy Now</button>
+                </div>
+              `;
+            } else if (isInventory) {
+              orderSection = `<div class="order-controls"><p style="color: #ef4444; font-size: 13px; font-weight: 600; margin: 0;">Out of Stock</p></div>`;
+            }
+
             card.innerHTML = `
               <h3>${item.name || 'Unnamed Item'}</h3>
               <p class="meta"><span class="label">SKU:</span> ${item.sku || 'N/A'}</p>
               <p class="meta"><span class="label">Qty:</span> ${item.qtyOnHand ?? 'N/A'}</p>
-              <p class="meta"><span class="label">Price:</span> ${item.unitPrice ?? 'N/A'}</p>
+              <p class="meta"><span class="label">Price:</span> $${item.unitPrice ?? '0.00'}</p>
+              ${orderSection}
             `;
             cards.appendChild(card);
           });
@@ -121,6 +186,48 @@
         status.textContent = `Failed to load items: ${err.message}`;
       }
     }
+
+    window.updateQty = (id, delta) => {
+      const input = document.getElementById(`qty-${id}`);
+      let val = parseInt(input.value) + delta;
+      if (val < 1) val = 1;
+      if (val > parseInt(input.max)) val = parseInt(input.max);
+      input.value = val;
+    };
+
+    window.placeOrder = async (itemId, itemName) => {
+      const qtyInput = document.getElementById(`qty-${itemId}`);
+      const quantity = parseInt(qtyInput.value);
+      const btn = document.getElementById(`btn-${itemId}`);
+      
+      if (!confirm(`Place order for ${quantity} x ${itemName}?`)) return;
+
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+        
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch('/api/create_order', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session.access_token}`
+          },
+          body: JSON.stringify({ itemId, quantity })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to place order');
+
+        alert(`Order Placed Successfully!\nInvoice: ${data.docNumber}`);
+        loadItems(); // Refresh stock
+      } catch (err) {
+        alert(`Order Error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Buy Now';
+      }
+    };
 
     init();
   </script>
